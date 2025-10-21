@@ -145,3 +145,57 @@ dataPath: ./data
 # file uploads.
 
 bodyParserLimit: 5mb
+
+# ---------------------------------------------------------------------
+# AI Configuration
+# ---------------------------------------------------------------------
+# Configuration for AI models and services. Supports multiple AI models
+# with individual API keys, base URLs, and model names.
+
+ai:
+  # Enable AI functionality globally
+  enabled: false
+
+  # Default model to use when multiple models are configured
+  # Must match one of the configured model IDs below
+  defaultModel: ''
+
+  # AI Models Configuration
+  # Each model must have a unique ID and include API key, base URL, and model name
+  models:
+    # Example OpenAI GPT model configuration
+    # - id: 'gpt-4'
+    #   name: 'GPT-4'
+    #   provider: 'openai'
+    #   apiKey: 'your-openai-api-key-here'
+    #   baseUrl: 'https://api.openai.com/v1'
+    #   model: 'gpt-4'
+    #   enabled: false
+    #   testPassed: false
+
+    # Example Anthropic Claude model configuration
+    # - id: 'claude-3'
+    #   name: 'Claude 3'
+    #   provider: 'anthropic'
+    #   apiKey: 'your-anthropic-api-key-here'
+    #   baseUrl: 'https://api.anthropic.com'
+    #   model: 'claude-3-opus-20240229'
+    #   enabled: false
+    #   testPassed: false
+
+  # Connection test settings
+  test:
+    # Prompt used for testing model connections
+    # This will be sent to the model to verify connectivity
+    prompt: '你是哪家大模型，是否连接成功？'
+
+    # Timeout for connection tests (in milliseconds)
+    timeout: 30000
+
+  # Security settings
+  security:
+    # Encrypt API keys in database
+    encryptApiKeys: true
+
+    # Mask API keys in logs and responses (show only first 4 and last 4 characters)
+    maskApiKeys: true

@@ -1,0 +1,85 @@
+# ===============================================
+# AI
+# ===============================================
+
+extend type Query {
+  ai: AIQuery
+}
+
+extend type Mutation {
+  ai: AIMutation
+}
+
+# -----------------------------------------------
+# QUERIES
+# -----------------------------------------------
+
+type AIQuery {
+  models: [AIModel!] @auth(requires: ["manage:system"])
+  model(id: ID!): AIModel @auth(requires: ["manage:system"])
+}
+
+# -----------------------------------------------
+# MUTATIONS
+# -----------------------------------------------
+
+type AIMutation {
+  createModel(
+    name: String!
+    apiKey: String!
+    baseUrl: String!
+    model: String!
+  ): AIModelResponse @auth(requires: ["manage:system"])
+
+  updateModel(
+    id: ID!
+    name: String
+    apiKey: String
+    baseUrl: String
+    model: String
+  ): AIModelResponse @auth(requires: ["manage:system"])
+
+  deleteModel(
+    id: ID!
+  ): DefaultResponse @auth(requires: ["manage:system"])
+
+  testModel(
+    id: ID!
+  ): AIModelTestResponse @auth(requires: ["manage:system"])
+
+  enableModel(
+    id: ID!
+  ): AIModelResponse @auth(requires: ["manage:system"])
+
+  disableModel(
+    id: ID!
+  ): AIModelResponse @auth(requires: ["manage:system"])
+}
+
+# -----------------------------------------------
+# TYPES
+# -----------------------------------------------
+
+type AIModel {
+  id: ID!
+  name: String!
+  apiKeyPreview: String!
+  baseUrl: String!
+  model: String!
+  isEnabled: Boolean!
+  testPassed: Boolean!
+  createdAt: Date!
+  updatedAt: Date!
+}
+
+type AIModelResponse {
+  model: AIModel
+  responseResult: ResponseStatus!
+}
+
+type AIModelTestResponse {
+  success: Boolean!
+  message: String!
+  modelInfo: String
+  responseResult: ResponseStatus!
+}
