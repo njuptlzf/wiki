@@ -154,53 +154,53 @@ module.exports = class AIModel extends Model {
   /**
     * 调用AI模型API（抽象方法，具体实现在子类中）
     */
-   async callAIModel(apiKey, prompt, timeout) {
-     // 使用全局AI服务进行API调用
-     if (global.WIKI && global.WIKI.services && global.WIKI.services.AIService) {
-       const aiService = global.WIKI.services.AIService
-       const result = await aiService.testConnection(this)
-       return result
-     } else {
-       // 降级处理：简单的HTTP请求测试
-       return await this.fallbackTestConnection(apiKey, prompt, timeout)
-     }
-   }
+  async callAIModel(apiKey, prompt, timeout) {
+    // 使用全局AI服务进行API调用
+    if (global.WIKI && global.WIKI.services && global.WIKI.services.AIService) {
+      const aiService = global.WIKI.services.AIService
+      const result = await aiService.testConnection(this)
+      return result
+    } else {
+      // 降级处理：简单的HTTP请求测试
+      return await this.fallbackTestConnection(apiKey, prompt, timeout)
+    }
+  }
 
-   /**
+  /**
     * 降级连接测试方法
     */
-   async fallbackTestConnection(apiKey, prompt, timeout) {
-     try {
-       const axios = require('axios')
+  async fallbackTestConnection(apiKey, prompt, timeout) {
+    try {
+      const axios = require('axios')
 
-       // 构建测试请求（假设OpenAI格式）
-       const testPayload = {
-         model: this.model,
-         messages: [{ role: 'user', content: prompt }],
-         max_tokens: 50,
-         temperature: 0
-       }
+      // 构建测试请求（假设OpenAI格式）
+      const testPayload = {
+        model: this.model,
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: 50,
+        temperature: 0
+      }
 
-       const response = await axios.post(`${this.baseUrl}/chat/completions`, testPayload, {
-         headers: {
-           'Authorization': `Bearer ${apiKey}`,
-           'Content-Type': 'application/json'
-         },
-         timeout: timeout || 30000
-       })
+      const response = await axios.post(`${this.baseUrl}/chat/completions`, testPayload, {
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        timeout: timeout || 30000
+      })
 
-       return {
-         success: true,
-         message: '连接测试成功',
-         modelInfo: response.data.model || this.model
-       }
-     } catch (err) {
-       return {
-         success: false,
-         message: `连接测试失败: ${err.message}`
-       }
-     }
-   }
+      return {
+        success: true,
+        message: '连接测试成功',
+        modelInfo: response.data.model || this.model
+      }
+    } catch (err) {
+      return {
+        success: false,
+        message: `连接测试失败: ${err.message}`
+      }
+    }
+  }
 
   // ------------------------------------------------
   // Static Methods

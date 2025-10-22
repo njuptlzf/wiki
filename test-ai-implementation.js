@@ -50,7 +50,6 @@ class AITester {
       console.log('✅ 集成测试验证通过\n')
 
       console.log('🎉 所有测试通过！AI配置管理功能实施完成。\n')
-
     } catch (error) {
       console.error('❌ 测试失败:', error.message)
       console.error('📍 错误详情:', error.response?.data || error)
@@ -204,7 +203,6 @@ async function main() {
     report.nextSteps.forEach((step, index) => {
       console.log(`  ${index + 1}. ${step}`)
     })
-
   } catch (error) {
     console.error('\n💥 测试套件执行失败!')
     console.error('请检查上述错误信息并修复问题后重试。')

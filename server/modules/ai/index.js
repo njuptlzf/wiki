@@ -48,9 +48,9 @@ module.exports = class AIModule extends Module {
           // 确保单模型启用的约束
           table.unique(['is_enabled'], {
             indexName: 'idx_ai_models_enabled',
-            predicate: WIKI.db.client.config.client === 'sqlite3'
-              ? null
-              : WIKI.db.where('is_enabled', true)
+            predicate: WIKI.db.client.config.client === 'sqlite3' ?
+              null :
+              WIKI.db.where('is_enabled', true)
           })
         })
         WIKI.logger.info('Created ai_models table')
