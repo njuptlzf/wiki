@@ -69,6 +69,12 @@ module.exports = {
    * Post-Master Boot Sequence
    */
   async postBootMaster() {
+    WIKI.logger.info('PostBootMaster: Starting...')
+    WIKI.logger.info('PostBootMaster: WIKI.db available:', !!WIKI.db)
+    WIKI.logger.info('PostBootMaster: WIKI.db.schema available:', !!(WIKI.db && WIKI.db.schema))
+    WIKI.logger.info('PostBootMaster: WIKI.config.auth available:', !!WIKI.config.auth)
+    WIKI.logger.info('PostBootMaster: WIKI.config.certs available:', !!WIKI.config.certs)
+
     await WIKI.models.analytics.refreshProvidersFromDisk()
     await WIKI.models.authentication.refreshStrategiesFromDisk()
     await WIKI.models.commentProviders.refreshProvidersFromDisk()
@@ -80,13 +86,28 @@ module.exports = {
 
     await WIKI.extensions.init()
 
+    // 激活认证策略在所有模块初始化前
+    WIKI.logger.info('Activating authentication strategies...')
     await WIKI.auth.activateStrategies()
+    WIKI.logger.info('Authentication strategies activated successfully')
+
+    WIKI.logger.info('PostBootMaster: Before AI init - WIKI.db:', !!WIKI.db)
+    WIKI.logger.info('PostBootMaster: Before AI init - WIKI.db.schema:', !!(WIKI.db && WIKI.db.schema))
+    WIKI.logger.info('Initializing AI module...')
+    // 初始化AI模块
+    const AIModule = require('../modules/ai')
+    WIKI.modules = WIKI.modules || {}
+    WIKI.modules.ai = new AIModule()
+    await WIKI.modules.ai.initialize()
+    WIKI.logger.info('AI module initialized successfully')
+
     await WIKI.models.commentProviders.initProvider()
     await WIKI.models.searchEngines.initEngine()
     await WIKI.models.storage.initTargets()
     WIKI.scheduler.start()
 
     await WIKI.models.subscribeToNotifications()
+    WIKI.logger.info('PostBootMaster: Completed successfully')
   },
   /**
    * Init Telemetry

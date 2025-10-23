@@ -213,6 +213,10 @@ module.exports = {
     WIKI.logger.info(`Using database driver ${dbClient} for ${WIKI.config.db.type} [ OK ]`)
     this.onReady = Promise.each(initTasksQueue, t => t()).return(true)
 
+    // Set WIKI.db after initialization
+    WIKI.db = this.knex
+    WIKI.logger.info('DB: WIKI.db set successfully')
+
     return {
       ...this,
       ...models

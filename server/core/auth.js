@@ -56,6 +56,9 @@ module.exports = {
    * Load authentication strategies
    */
   async activateStrategies () {
+    WIKI.logger.info('Activating authentication strategies...')
+    WIKI.logger.info('Auth: Checking WIKI.config.certs.public:', !!WIKI.config.certs?.public)
+    WIKI.logger.info('Auth: Checking WIKI.config.auth.audience:', WIKI.config.auth?.audience)
     try {
       // Unload any active strategies
       WIKI.auth.strategies = {}
@@ -63,6 +66,7 @@ module.exports = {
       _.pull(currentStrategies, 'session')
       _.forEach(currentStrategies, stg => { passport.unuse(stg) })
 
+      WIKI.logger.info('Loading JWT strategy...')
       // Load JWT
       passport.use('jwt', new passportJWT.Strategy({
         jwtFromRequest: securityHelper.extractJWT,
@@ -73,9 +77,11 @@ module.exports = {
       }, (jwtPayload, cb) => {
         cb(null, jwtPayload)
       }))
+      WIKI.logger.info('JWT strategy loaded successfully')
 
       // Load enabled strategies
       const enabledStrategies = await WIKI.models.authentication.getStrategies()
+      WIKI.logger.info('Auth: Enabled strategies count:', enabledStrategies.length)
       for (let idx in enabledStrategies) {
         const stg = enabledStrategies[idx]
         try {
@@ -98,7 +104,8 @@ module.exports = {
       }
     } catch (err) {
       WIKI.logger.error(`Failed to initialize Authentication Strategies: [ ERROR ]`)
-      WIKI.logger.error(err)
+      WIKI.logger.error(err.message)
+      WIKI.logger.error(err.stack)
     }
   },
 
