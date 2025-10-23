@@ -17,13 +17,13 @@ module.exports = {
         return models.map(model => ({
           id: model.id,
           name: model.name,
-          apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? model.getApiKeyPreview() : model.decryptApiKey(),
-          baseUrl: model.baseUrl,
+          apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? model.getApiKeyPreview() : AIModel.decryptApiKey(model.api_key_encrypted),
+          baseUrl: model.base_url,
           model: model.model,
-          isEnabled: model.isEnabled,
-          testPassed: model.testPassed,
-          createdAt: model.createdAt,
-          updatedAt: model.updatedAt
+          isEnabled: model.is_enabled,
+          testPassed: model.test_passed,
+          createdAt: model.created_at,
+          updatedAt: model.updated_at
         }))
       } catch (err) {
         WIKI.logger.error(err)
@@ -41,13 +41,13 @@ module.exports = {
         return {
           id: model.id,
           name: model.name,
-          apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? model.getApiKeyPreview() : model.decryptApiKey(),
-          baseUrl: model.baseUrl,
+          apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? model.getApiKeyPreview() : AIModel.decryptApiKey(model.api_key_encrypted),
+          baseUrl: model.base_url,
           model: model.model,
-          isEnabled: model.isEnabled,
-          testPassed: model.testPassed,
-          createdAt: model.createdAt,
-          updatedAt: model.updatedAt
+          isEnabled: model.is_enabled,
+          testPassed: model.test_passed,
+          createdAt: model.created_at,
+          updatedAt: model.updated_at
         }
       } catch (err) {
         WIKI.logger.error(err)
@@ -74,19 +74,20 @@ module.exports = {
           model: {
             id: newModel.id,
             name: newModel.name,
-            apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? newModel.getApiKeyPreview() : newModel.decryptApiKey(),
-            baseUrl: newModel.baseUrl,
+            apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? newModel.getApiKeyPreview() : AIModel.decryptApiKey(newModel.api_key_encrypted),
+            baseUrl: newModel.base_url,
             model: newModel.model,
-            isEnabled: newModel.isEnabled,
-            testPassed: newModel.testPassed,
-            createdAt: newModel.createdAt,
-            updatedAt: newModel.updatedAt
+            isEnabled: newModel.is_enabled,
+            testPassed: newModel.test_passed,
+            createdAt: newModel.created_at,
+            updatedAt: newModel.updated_at
           },
           responseResult: graphHelper.generateSuccess('AI模型创建成功')
         }
       } catch (err) {
         WIKI.logger.error(err)
         return {
+          model: null,
           responseResult: graphHelper.generateError(err)
         }
       }
@@ -106,19 +107,20 @@ module.exports = {
           model: {
             id: updatedModel.id,
             name: updatedModel.name,
-            apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? updatedModel.getApiKeyPreview() : updatedModel.decryptApiKey(),
-            baseUrl: updatedModel.baseUrl,
+            apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? updatedModel.getApiKeyPreview() : AIModel.decryptApiKey(updatedModel.api_key_encrypted),
+            baseUrl: updatedModel.base_url,
             model: updatedModel.model,
-            isEnabled: updatedModel.isEnabled,
-            testPassed: updatedModel.testPassed,
-            createdAt: updatedModel.createdAt,
-            updatedAt: updatedModel.updatedAt
+            isEnabled: updatedModel.is_enabled,
+            testPassed: updatedModel.test_passed,
+            createdAt: updatedModel.created_at,
+            updatedAt: updatedModel.updated_at
           },
           responseResult: graphHelper.generateSuccess('AI模型更新成功')
         }
       } catch (err) {
         WIKI.logger.error(err)
         return {
+          model: null,
           responseResult: graphHelper.generateError(err)
         }
       }
@@ -145,8 +147,8 @@ module.exports = {
 
         // 更新模型的测试状态
         await model.$query().patch({
-          testPassed: testResult.success,
-          updatedAt: new Date().toISOString()
+          test_passed: testResult.success,
+          updated_at: new Date().toISOString()
         })
 
         return {
@@ -173,19 +175,22 @@ module.exports = {
           model: {
             id: updatedModel.id,
             name: updatedModel.name,
-            apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? updatedModel.getApiKeyPreview() : updatedModel.decryptApiKey(),
-            baseUrl: updatedModel.baseUrl,
+            apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? updatedModel.getApiKeyPreview() : AIModel.decryptApiKey(updatedModel.api_key_encrypted),
+            baseUrl: updatedModel.base_url,
             model: updatedModel.model,
-            isEnabled: updatedModel.isEnabled,
-            testPassed: updatedModel.testPassed,
-            createdAt: updatedModel.createdAt,
-            updatedAt: updatedModel.updatedAt
+            isEnabled: updatedModel.is_enabled,
+            testPassed: updatedModel.test_passed,
+            createdAt: updatedModel.created_at,
+            updatedAt: updatedModel.updated_at
           },
           responseResult: graphHelper.generateSuccess('AI模型启用成功')
         }
       } catch (err) {
         WIKI.logger.error(err)
         return {
+          model: null,
+          success: false,
+          message: err.message,
           responseResult: graphHelper.generateError(err)
         }
       }
@@ -199,19 +204,20 @@ module.exports = {
           model: {
             id: updatedModel.id,
             name: updatedModel.name,
-            apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? updatedModel.getApiKeyPreview() : updatedModel.decryptApiKey(),
-            baseUrl: updatedModel.baseUrl,
+            apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? updatedModel.getApiKeyPreview() : AIModel.decryptApiKey(updatedModel.api_key_encrypted),
+            baseUrl: updatedModel.base_url,
             model: updatedModel.model,
-            isEnabled: updatedModel.isEnabled,
-            testPassed: updatedModel.testPassed,
-            createdAt: updatedModel.createdAt,
-            updatedAt: updatedModel.updatedAt
+            isEnabled: updatedModel.is_enabled,
+            testPassed: updatedModel.test_passed,
+            createdAt: updatedModel.created_at,
+            updatedAt: updatedModel.updated_at
           },
           responseResult: graphHelper.generateSuccess('AI模型禁用成功')
         }
       } catch (err) {
         WIKI.logger.error(err)
         return {
+          model: null,
           responseResult: graphHelper.generateError(err)
         }
       }

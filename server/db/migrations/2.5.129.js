@@ -1,7 +1,7 @@
 exports.up = async knex => {
   // 创建AI模型表
   await knex.schema.createTable('ai_models', table => {
-    table.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'))
+    table.string('id', 36).primary()
     table.string('name', 100).notNullable()
     table.text('api_key_encrypted').notNullable()
     table.string('base_url', 255).notNullable()
