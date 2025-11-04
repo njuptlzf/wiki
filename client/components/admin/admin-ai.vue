@@ -3,7 +3,7 @@
     v-layout(row, wrap)
       v-flex(xs12)
         .admin-header
-          img.animated.fadeInUp(src='/_assets/svg/icon-robot.svg', alt='AI', style='width: 80px;')
+          img.animated.fadeInUp(src='/assets/svg/icon-rest-api.svg', alt='AI', style='width: 80px;')
           .admin-header-title
             .headline.primary--text.animated.fadeInLeft AI配置管理
             .subtitle-1.grey--text.animated.fadeInLeft 管理AI模型配置和连接测试
@@ -39,15 +39,23 @@
                     v-chip(v-else, small, color='red', dark) 测试失败
                   td {{ model.createdAt | moment('LL') }}
                   td
-                    v-btn(icon, small, @click='editModel(model)', color='primary')
-                      v-icon mdi-pencil
-                    v-btn(icon, small, @click='testModel(model)', color='orange')
-                      v-icon mdi-test-tube
-                    v-btn(icon, small, @click='toggleModel(model)', :color='model.isEnabled ? `red` : `green`')
-                      v-icon(v-if='model.isEnabled') mdi-pause
-                      v-icon(v-else) mdi-play
-                    v-btn(icon, small, @click='deleteModel(model)', color='red')
-                      v-icon mdi-delete
+                    v-tooltip(bottom)
+                      template(v-slot:activator='{ on }')
+                        v-btn(icon, small, @click='editModel(model)', color='primary', v-on='on')
+                          v-icon mdi-pencil
+                      span 编辑模型
+                    v-tooltip(bottom)
+                      template(v-slot:activator='{ on }')
+                        v-btn(icon, small, @click='toggleModel(model)', :color='model.isEnabled ? `red` : `green`', v-on='on')
+                          v-icon(v-if='model.isEnabled') mdi-pause
+                          v-icon(v-else) mdi-play
+                      span(v-if='model.isEnabled') 禁用模型
+                      span(v-else) 启用模型
+                    v-tooltip(bottom)
+                      template(v-slot:activator='{ on }')
+                        v-btn(icon, small, @click='deleteModel(model)', color='red', v-on='on')
+                          v-icon mdi-delete
+                      span 删除模型
           v-card-text(v-else)
             v-alert.mb-0(icon='mdi-information', :value='true', outlined, color='info') 暂无AI模型配置，请点击上方按钮添加新模型
 
@@ -75,9 +83,12 @@
               label='API密钥'
               required
               outlined
-              type='password'
+              :type='showApiKey ? "text" : "password"'
               :counter='1000'
             )
+              template(v-slot:append)
+                v-icon(@click='showApiKey = !showApiKey')
+                  | {{ showApiKey ? 'mdi-eye-off' : 'mdi-eye' }}
             v-text-field(
               v-model='formData.baseUrl'
               :rules='baseUrlRules'
@@ -99,15 +110,22 @@
         v-card-actions
           v-spacer
           v-btn(text, @click='closeDialog') 取消
+          v-btn(color='orange', :disabled='!formValid || testLoading', @click='testConnection')
+            v-icon(left) mdi-test-tube
+            span 测试连接
           v-btn(color='primary', :disabled='!formValid', @click='saveModel') 保存
 
     // 测试结果对话框
-    v-dialog(v-model='showTestDialog', max-width='500')
+    v-dialog(v-model='showTestDialog', max-width='600')
       v-card
         v-card-title 测试结果
         v-card-text
           v-alert(:type='testResult.success ? "success" : "error"', outlined)
             | {{ testResult.message }}
+          v-card.mt-3(v-if='testResult.response')
+            v-card-title.caption AI响应内容
+            v-card-text
+              pre {{ testResult.response }}
         v-card-actions
           v-spacer
           v-btn(text, @click='showTestDialog = false') 关闭
@@ -144,9 +162,12 @@ export default {
         model: ''
       },
       formValid: false,
+      testLoading: false,
+      showApiKey: false,
       testResult: {
         success: false,
-        message: ''
+        message: '',
+        response: ''
       },
       nameRules: [
         v => !!v || '模型名称不能为空',
@@ -174,7 +195,44 @@ export default {
       ]
     }
   },
+
+  apollo: {
+    model: {
+      query: gql`
+        query($id: ID!) {
+          ai {
+            model(id: $id) {
+              id
+              name
+              apiKeyPreview
+              apiKey
+              baseUrl
+              model
+              isEnabled
+              testPassed
+              createdAt
+            }
+          }
+        }
+      `,
+      variables() {
+        return {
+          id: this.editingModel?.id
+        }
+      },
+      skip() {
+        return !this.editingModel
+      }
+    }
+  },
+
   methods: {
+    decryptApiKey(apiKeyPreview) {
+      // 简单的解密逻辑，实际应该从后端获取
+      // 这里假设apiKeyPreview是加密的，需要解密
+      // 但由于前端没有解密逻辑，暂时返回预览
+      return apiKeyPreview
+    },
     async loadModels() {
       try {
         const result = await this.$apollo.query({
@@ -185,6 +243,7 @@ export default {
                   id
                   name
                   apiKeyPreview
+                  apiKey
                   baseUrl
                   model
                   isEnabled
@@ -206,7 +265,7 @@ export default {
       this.editingModel = model
       this.formData = {
         name: model.name,
-        apiKey: '', // 安全考虑，不预填充API密钥
+        apiKey: model.apiKey, // 使用解密的API密钥
         baseUrl: model.baseUrl,
         model: model.model
       }
@@ -228,6 +287,7 @@ export default {
                       id
                       name
                       apiKeyPreview
+                      apiKey
                       baseUrl
                       model
                       isEnabled
@@ -261,6 +321,7 @@ export default {
                       id
                       name
                       apiKeyPreview
+                      apiKey
                       baseUrl
                       model
                       isEnabled
@@ -292,37 +353,84 @@ export default {
       }
     },
 
-    async testModel(model) {
+    async testConnection() {
+      if (this.editingModel) {
+        await this.testModel()
+      } else {
+        await this.testNewModel()
+      }
+    },
+
+    async testNewModel() {
+      this.testLoading = true
       try {
         const result = await this.$apollo.mutate({
           mutation: gql`
-            mutation($id: ID!) {
-              ai {
-                testModel(id: $id) {
-                  success
+            mutation($name: String!, $apiKey: String!, $baseUrl: String!, $model: String!) {
+              testConnection(name: $name, apiKey: $apiKey, baseUrl: $baseUrl, model: $model) {
+                success
+                message
+                modelInfo
+                response
+                responseResult {
+                  succeeded
                   message
-                  modelInfo
-                  responseResult {
-                    succeeded
-                    message
-                  }
+                }
+              }
+            }
+          `,
+          variables: this.formData
+        })
+
+        this.testResult = {
+          success: result.data.testConnection.success,
+          message: result.data.testConnection.message,
+          response: result.data.testConnection.response
+        }
+        this.showTestDialog = true
+      } catch (err) {
+        this.$store.commit('pushGraphError', err)
+      } finally {
+        this.testLoading = false
+      }
+    },
+
+    async testModel() {
+      this.testLoading = true
+      try {
+        // 使用统一的后端测试连接API，传入现有模型的参数
+        const result = await this.$apollo.mutate({
+          mutation: gql`
+            mutation($name: String!, $apiKey: String!, $baseUrl: String!, $model: String!) {
+              testConnection(name: $name, apiKey: $apiKey, baseUrl: $baseUrl, model: $model) {
+                success
+                message
+                response
+                responseResult {
+                  succeeded
+                  message
                 }
               }
             }
           `,
           variables: {
-            id: model.id
+            name: this.editingModel.name,
+            apiKey: this.editingModel.apiKey,
+            baseUrl: this.editingModel.baseUrl,
+            model: this.editingModel.model
           }
         })
 
         this.testResult = {
-          success: result.data.ai.testModel.success,
-          message: result.data.ai.testModel.message
+          success: result.data.testConnection.success,
+          message: result.data.testConnection.message,
+          response: result.data.testConnection.response
         }
         this.showTestDialog = true
-        this.loadModels() // 刷新列表以更新测试状态
       } catch (err) {
         this.$store.commit('pushGraphError', err)
+      } finally {
+        this.testLoading = false
       }
     },
 

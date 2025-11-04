@@ -2,6 +2,7 @@
 
 const axios = require('axios')
 const https = require('https')
+const AIModel = require('../../models/aiModels');
 
 /**
  * AI服务类 - 处理不同AI提供商的API调用
@@ -23,7 +24,7 @@ class AIService {
    */
   async testConnection(model) {
     try {
-      const apiKey = model.decryptApiKey()
+      const apiKey = AIModel.decryptApiKey(model.api_key_encrypted)
       if (!apiKey) {
         return {
           success: false,
@@ -35,7 +36,7 @@ class AIService {
       const timeout = WIKI.config.ai?.test?.timeout || 30000
 
       // 根据模型的基础URL判断AI提供商
-      const provider = this.detectProvider(model.baseUrl)
+      const provider = this.detectProvider(model.base_url)
 
       let response
       switch (provider) {
@@ -54,32 +55,39 @@ class AIService {
           break
       }
 
+      // 添加日志记录最终响应
+      WIKI.logger.info('AI测试最终响应内容:', response.response)
+
       return {
         success: true,
         message: '连接测试成功',
         modelInfo: response.modelInfo || `${provider} 模型连接正常`,
-        provider: provider
+        provider: provider,
+        response: response.response  // 返回实际AI响应内容
       }
     } catch (err) {
+      // 添加日志记录错误
+      WIKI.logger.error('AI连接测试失败:', err)
       return {
         success: false,
         message: `连接测试失败: ${err.message}`,
-        error: err.message
+        error: err.message,
+        response: null  // 失败时响应为空
       }
     }
   }
 
   /**
    * 检测AI提供商
-   * @param {string} baseUrl - 基础URL
+   * @param {string} base_url - 基础URL
    * @returns {string} 提供商名称
    */
-  detectProvider(baseUrl) {
-    if (baseUrl.includes('api.openai.com')) {
+  detectProvider(base_url) {
+    if (base_url.includes('api.openai.com')) {
       return 'openai'
-    } else if (baseUrl.includes('anthropic.com') || baseUrl.includes('claude')) {
+    } else if (base_url.includes('anthropic.com') || base_url.includes('claude')) {
       return 'claude'
-    } else if (baseUrl.includes('localhost') && baseUrl.includes('11434')) {
+    } else if (base_url.includes('localhost') && base_url.includes('11434')) {
       return 'ollama'
     } else {
       return 'generic'
@@ -87,10 +95,40 @@ class AIService {
   }
 
   /**
-   * 测试OpenAI兼容的API
-   */
+    * 测试OpenAI兼容的API
+    */
   async testOpenAI(model, apiKey, prompt, timeout) {
-    const response = await this.httpClient.post(`${model.baseUrl}/chat/completions`, {
+    WIKI.logger.info('--- testOpenAI START ---');
+    WIKI.logger.info('model:', JSON.stringify({
+      name: model.name,
+      base_url: model.base_url,
+      model: model.model
+    }, null, 2));
+    WIKI.logger.info('apiKey:', apiKey ? apiKey.substring(0, 10) + '...' : '未提供');
+    WIKI.logger.info('prompt:', prompt);
+    WIKI.logger.info('timeout:', timeout);
+
+    // 调试：打印完整的请求URL和数据
+    const requestUrl = `${model.base_url}/chat/completions`;
+    const requestData = {
+      model: model.model,
+      messages: [
+        {
+          role: 'user',
+          content: prompt
+        }
+      ],
+      max_tokens: 50,
+      temperature: 0
+    };
+    WIKI.logger.info('Request URL:', requestUrl);
+    WIKI.logger.info('Request Data:', JSON.stringify(requestData, null, 2));
+    WIKI.logger.info('Headers:', {
+      'Authorization': `Bearer ${apiKey ? apiKey.substring(0, 10) + '...' : 'MISSING'}`,
+      'Content-Type': 'application/json'
+    });
+
+    const response = await this.httpClient.post(`${model.base_url}/chat/completions`, {
       model: model.model,
       messages: [
         {
@@ -108,17 +146,22 @@ class AIService {
       timeout: timeout
     })
 
+    // 添加日志记录响应内容
+    WIKI.logger.info('OpenAI API Response:', response.data);
+    WIKI.logger.info('AI测试响应内容:', response.data.choices[0].message.content)
+
     return {
       modelInfo: response.data.model || model.model,
-      usage: response.data.usage
+      usage: response.data.usage,
+      response: response.data.choices[0].message.content  // 返回实际响应内容
     }
   }
 
   /**
-   * 测试Claude API
-   */
+    * 测试Claude API
+    */
   async testClaude(model, apiKey, prompt, timeout) {
-    const response = await this.httpClient.post(`${model.baseUrl}/v1/messages`, {
+    const response = await this.httpClient.post(`${model.base_url}/v1/messages`, {
       model: model.model,
       messages: [
         {
@@ -137,17 +180,22 @@ class AIService {
       timeout: timeout
     })
 
+    // 添加日志记录响应内容
+    WIKI.logger.info('Claude API Response:', response.data);
+    WIKI.logger.info('Claude测试响应内容:', response.data.content[0].text)
+
     return {
       modelInfo: response.data.model || model.model,
-      usage: response.data.usage
+      usage: response.data.usage,
+      response: response.data.content[0].text  // 返回实际响应内容
     }
   }
 
   /**
-   * 测试Ollama API
-   */
+    * 测试Ollama API
+    */
   async testOllama(model, apiKey, prompt, timeout) {
-    const response = await this.httpClient.post(`${model.baseUrl}/api/chat`, {
+    const response = await this.httpClient.post(`${model.base_url}/api/chat`, {
       model: model.model,
       messages: [
         {
@@ -164,27 +212,22 @@ class AIService {
       timeout: timeout
     })
 
+    // 添加日志记录响应内容
+    WIKI.logger.info('Ollama API Response:', response.data);
+    WIKI.logger.info('Ollama测试响应内容:', response.data.message.content)
+
     return {
       modelInfo: response.data.model || model.model,
-      usage: { prompt_tokens: 0, completion_tokens: 0 }
+      usage: { prompt_tokens: 0, completion_tokens: 0 },
+      response: response.data.message.content  // 返回实际响应内容
     }
   }
 
   /**
-   * 测试通用API
-   */
+    * 测试通用API
+    */
   async testGeneric(model, apiKey, prompt, timeout) {
-    // 尝试OpenAI格式作为通用格式
-    try {
-      return await this.testOpenAI(model, apiKey, prompt, timeout)
-    } catch (err) {
-      // 如果OpenAI格式失败，返回通用成功响应
-      return {
-        modelInfo: model.model,
-        usage: { prompt_tokens: 0, completion_tokens: 0 },
-        note: '使用通用API格式测试'
-      }
-    }
+    return this.testOpenAI(model, apiKey, prompt, timeout)
   }
 
   /**
@@ -209,7 +252,7 @@ class AIService {
       throw new Error('API密钥无效')
     }
 
-    const provider = this.detectProvider(model.baseUrl)
+    const provider = this.detectProvider(model.base_url)
 
     switch (provider) {
       case 'openai':
@@ -228,7 +271,7 @@ class AIService {
    * 调用OpenAI API
    */
   async callOpenAI(model, apiKey, messages, options) {
-    const response = await this.httpClient.post(`${model.baseUrl}/chat/completions`, {
+    const response = await this.httpClient.post(`${model.base_url}/chat/completions`, {
       model: model.model,
       messages: messages,
       temperature: options.temperature || 0.7,
@@ -253,7 +296,7 @@ class AIService {
    * 调用Claude API
    */
   async callClaude(model, apiKey, messages, options) {
-    const response = await this.httpClient.post(`${model.baseUrl}/v1/messages`, {
+    const response = await this.httpClient.post(`${model.base_url}/v1/messages`, {
       model: model.model,
       messages: messages,
       temperature: options.temperature || 0.7,
@@ -278,7 +321,7 @@ class AIService {
    * 调用Ollama API
    */
   async callOllama(model, apiKey, messages, options) {
-    const response = await this.httpClient.post(`${model.baseUrl}/api/chat`, {
+    const response = await this.httpClient.post(`${model.base_url}/api/chat`, {
       model: model.model,
       messages: messages,
       stream: false,

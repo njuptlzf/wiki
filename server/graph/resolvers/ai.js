@@ -1,5 +1,6 @@
 const graphHelper = require('../../helpers/graph')
 const _ = require('lodash')
+const AIModel = require('../../models/aiModels')
 
 /* global WIKI */
 
@@ -8,54 +9,77 @@ module.exports = {
     async ai() { return {} }
   },
   Mutation: {
-    async ai() { return {} }
-  },
-  AIQuery: {
-    async models(obj, args, context, info) {
-      try {
-        const models = await WIKI.models.aiModels.getModels()
-        return models.map(model => ({
-          id: model.id,
-          name: model.name,
-          apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? model.getApiKeyPreview() : AIModel.decryptApiKey(model.api_key_encrypted),
-          baseUrl: model.base_url,
-          model: model.model,
-          isEnabled: model.is_enabled,
-          testPassed: model.test_passed,
-          createdAt: model.created_at,
-          updatedAt: model.updated_at
-        }))
-      } catch (err) {
-        WIKI.logger.error(err)
-        return graphHelper.generateError(err)
+    async ai() { return {} },
+    async testConnection(parent, args, context, info) {
+      WIKI.logger.info('--- testConnection resolver START ---');
+      WIKI.logger.info('GraphQL resolver signature: parent, args, context, info');
+      WIKI.logger.info(`args name: ${args.name}`);
+      WIKI.logger.info(`args baseUrl: ${args.baseUrl}`);
+      WIKI.logger.info(`args model: ${args.model}`);
+      WIKI.logger.info(`args apiKey: ${args.apiKey}`);
+
+       // 验证必要参数
+       if (!args.name || !args.apiKey || !args.baseUrl || !args.model) {
+         const missingParams = [];
+         if (!args.name) missingParams.push('name');
+         if (!args.apiKey) missingParams.push('apiKey');
+         if (!args.baseUrl) missingParams.push('baseUrl');
+         if (!args.model) missingParams.push('model');
+         throw new Error(`缺少必要参数: ${missingParams.join(', ')}`);
+       }
+
+       try {
+         // 创建临时模型实例进行测试，不保存到数据库
+         const tempModelData = {
+           name: args.name,
+           api_key_encrypted: AIModel.encryptApiKey(args.apiKey),
+           base_url: args.baseUrl,
+           model: args.model
+         }
+         const tempModel = Object.assign(new AIModel(), tempModelData)
+
+         WIKI.logger.info('临时AI模型实例创建完成:', {
+           name: tempModel.name,
+           baseUrl: tempModel.base_url,
+           model: tempModel.model,
+           apiKeyEncrypted: tempModel.api_key_encrypted ? '已加密' : '未加密'
+         });
+
+         // 调试：检查临时模型对象
+         WIKI.logger.info('临时模型对象详情:', JSON.stringify(tempModel, null, 2));
+
+        const aiService = new (require('../../modules/ai/aiService'))()
+        WIKI.logger.info('AI服务实例创建完成');
+        const testResult = await aiService.testConnection(tempModel)
+
+         // 添加日志记录测试结果
+         WIKI.logger.info('临时AI测试结果:', {
+           success: testResult.success,
+           message: testResult.message,
+           response: testResult.response,
+           modelInfo: testResult.modelInfo
+         })
+
+         return {
+           success: testResult.success,
+           message: testResult.message,
+           modelInfo: testResult.modelInfo,
+           response: testResult.response,
+           responseResult: graphHelper.generateSuccess(testResult.message)
+         }
+       } catch (err) {
+         WIKI.logger.error('testConnection resolver ERROR:', {
+           message: err.message,
+           stack: err.stack
+         })
+         return {
+           success: false,
+           message: err.message,
+           responseResult: graphHelper.generateError(err)
+         }
+       }
       }
-    },
-
-    async model(obj, args, context, info) {
-      try {
-        const model = await WIKI.models.aiModels.query().findById(args.id)
-        if (!model) {
-          throw new WIKI.Error.InputInvalid('AI模型不存在')
-        }
-
-        return {
-          id: model.id,
-          name: model.name,
-          apiKeyPreview: WIKI.config.ai?.security?.maskApiKeys ? model.getApiKeyPreview() : AIModel.decryptApiKey(model.api_key_encrypted),
-          baseUrl: model.base_url,
-          model: model.model,
-          isEnabled: model.is_enabled,
-          testPassed: model.test_passed,
-          createdAt: model.created_at,
-          updatedAt: model.updated_at
-        }
-      } catch (err) {
-        WIKI.logger.error(err)
-        return graphHelper.generateError(err)
-      }
-    }
   },
-
   AIMutation: {
     async createModel(obj, args, context) {
       try {
@@ -68,7 +92,19 @@ module.exports = {
           testPassed: false
         }
 
-        const newModel = await WIKI.models.aiModels.createModel(modelData)
+        const newModel = await AIModel.createModel(modelData)
+
+        // 创建后自动测试连接
+        const testResult = await newModel.testConnection()
+
+        // 更新测试状态
+        if (testResult.success) {
+          await newModel.$query().patch({
+            test_passed: true,
+            updated_at: new Date().toISOString()
+          })
+          newModel.test_passed = true
+        }
 
         return {
           model: {
@@ -103,6 +139,18 @@ module.exports = {
 
         const updatedModel = await WIKI.models.aiModels.updateModel(args.id, updateData)
 
+        // 更新后自动测试连接
+        const testResult = await updatedModel.testConnection()
+
+        // 更新测试状态
+        if (testResult.success) {
+          await updatedModel.$query().patch({
+            test_passed: true,
+            updated_at: new Date().toISOString()
+          })
+          updatedModel.test_passed = true
+        }
+
         return {
           model: {
             id: updatedModel.id,
@@ -133,37 +181,6 @@ module.exports = {
       } catch (err) {
         WIKI.logger.error(err)
         return graphHelper.generateError(err)
-      }
-    },
-
-    async testModel(obj, args, context) {
-      try {
-        const model = await WIKI.models.aiModels.query().findById(args.id)
-        if (!model) {
-          throw new WIKI.Error.InputInvalid('AI模型不存在')
-        }
-
-        const testResult = await model.testConnection()
-
-        // 更新模型的测试状态
-        await model.$query().patch({
-          test_passed: testResult.success,
-          updated_at: new Date().toISOString()
-        })
-
-        return {
-          success: testResult.success,
-          message: testResult.message,
-          modelInfo: testResult.modelInfo,
-          responseResult: graphHelper.generateSuccess(testResult.message)
-        }
-      } catch (err) {
-        WIKI.logger.error(err)
-        return {
-          success: false,
-          message: err.message,
-          responseResult: graphHelper.generateError(err)
-        }
       }
     },
 

@@ -121,33 +121,10 @@ module.exports = class AIModel extends Model {
    * 测试模型连接
    */
   async testConnection() {
-    try {
-      const apiKey = AIModel.decryptApiKey(this.api_key_encrypted)
-      if (!apiKey) {
-        return {
-          success: false,
-          message: 'API密钥无效或无法解密'
-        }
-      }
-
-      const testPrompt = WIKI.config.ai?.test?.prompt || '你是哪家大模型，是否连接成功？'
-      const timeout = WIKI.config.ai?.test?.timeout || 30000
-
-      // 这里应该实现实际的API调用逻辑
-      // 由于不同AI提供商的API格式不同，这里只是模拟测试
-      const response = await this.callAIModel(apiKey, testPrompt, timeout)
-
-      return {
-        success: true,
-        message: '连接测试成功',
-        modelInfo: response.modelInfo || '模型连接正常'
-      }
-    } catch (err) {
-      return {
-        success: false,
-        message: `连接测试失败: ${err.message}`
-      }
-    }
+    const aiService = global.WIKI.services.AIService
+    const result = await aiService.testConnection(this)
+    WIKI.logger.info('aiService.testConnection result:', result);
+    return result
   }
 
   /**
@@ -188,15 +165,22 @@ module.exports = class AIModel extends Model {
         timeout: timeout || 30000
       })
 
+      // 添加日志记录响应内容
+      WIKI.logger.info('Fallback测试响应内容:', response.data.choices[0].message.content)
+
       return {
         success: true,
         message: '连接测试成功',
-        modelInfo: response.data.model || this.model
+        modelInfo: response.data.model || this.model,
+        response: response.data.choices[0].message.content  // 返回实际响应内容
       }
     } catch (err) {
+      // 添加日志记录错误
+      WIKI.logger.error('AI模型连接测试失败:', err.message)
       return {
         success: false,
-        message: `连接测试失败: ${err.message}`
+        message: `连接测试失败: ${err.message}`,
+        response: null  // 失败时响应为空
       }
     }
   }

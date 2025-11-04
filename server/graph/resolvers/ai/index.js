@@ -140,13 +140,17 @@ module.exports = {
       }
 
       try {
-        const model = await Model.query().findById(args.id)
-        if (!model) {
+        const modelData = await Model.query().findById(args.id)
+        if (!modelData) {
           throw new Error('AI模型不存在')
         }
+        const model = Model.fromJson(modelData)
 
         const aiService = new AIService()
         const result = await aiService.testConnection(model)
+
+        // 添加日志记录测试结果
+        WIKI.logger.info('AI测试结果 (index):', { success: result.success, message: result.message, response: result.response })
 
         // 如果测试成功，更新模型状态
         if (result.success) {

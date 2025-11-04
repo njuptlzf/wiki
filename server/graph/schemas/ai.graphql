@@ -8,6 +8,12 @@ extend type Query {
 
 extend type Mutation {
   ai: AIMutation
+  testConnection(
+    name: String!
+    apiKey: String!
+    baseUrl: String!
+    model: String!
+  ): AIModelTestResponse @auth(requires: ["manage:system"])
 }
 
 # -----------------------------------------------
@@ -64,6 +70,7 @@ type AIModel {
   id: ID!
   name: String!
   apiKeyPreview: String!
+  apiKey: String
   baseUrl: String!
   model: String!
   isEnabled: Boolean!
@@ -81,5 +88,6 @@ type AIModelTestResponse {
   success: Boolean!
   message: String!
   modelInfo: String
+  response: String
   responseResult: ResponseStatus!
 }
