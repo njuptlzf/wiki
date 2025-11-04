@@ -56,7 +56,7 @@ class AIService {
       }
 
       // 添加日志记录最终响应
-      WIKI.logger.info('AI测试最终响应内容:', response.response)
+      WIKI.logger.info(`AI测试最终响应内容: ${response.response}`)
 
       return {
         success: true,
@@ -67,7 +67,7 @@ class AIService {
       }
     } catch (err) {
       // 添加日志记录错误
-      WIKI.logger.error('AI连接测试失败:', err)
+      WIKI.logger.error(`AI连接测试失败: ${err.message}`)
       return {
         success: false,
         message: `连接测试失败: ${err.message}`,
@@ -99,14 +99,14 @@ class AIService {
     */
   async testOpenAI(model, apiKey, prompt, timeout) {
     WIKI.logger.info('--- testOpenAI START ---');
-    WIKI.logger.info('model:', JSON.stringify({
+    WIKI.logger.info(`model: ${JSON.stringify({
       name: model.name,
       base_url: model.base_url,
       model: model.model
-    }, null, 2));
-    WIKI.logger.info('apiKey:', apiKey ? apiKey.substring(0, 10) + '...' : '未提供');
-    WIKI.logger.info('prompt:', prompt);
-    WIKI.logger.info('timeout:', timeout);
+    }, null, 2)}`);
+    WIKI.logger.info(`apiKey: ${apiKey ? apiKey.substring(0, 10) + '...' : '未提供'}`);
+    WIKI.logger.info(`prompt: ${prompt}`);
+    WIKI.logger.info(`timeout: ${timeout}`);
 
     // 调试：打印完整的请求URL和数据
     const requestUrl = `${model.base_url}/chat/completions`;
@@ -121,12 +121,12 @@ class AIService {
       max_tokens: 50,
       temperature: 0
     };
-    WIKI.logger.info('Request URL:', requestUrl);
-    WIKI.logger.info('Request Data:', JSON.stringify(requestData, null, 2));
-    WIKI.logger.info('Headers:', {
+    WIKI.logger.info(`Request URL: ${requestUrl}`);
+    WIKI.logger.info(`Request Data: ${JSON.stringify(requestData, null, 2)}`);
+    WIKI.logger.info(`Headers: ${JSON.stringify({
       'Authorization': `Bearer ${apiKey ? apiKey.substring(0, 10) + '...' : 'MISSING'}`,
       'Content-Type': 'application/json'
-    });
+    })}`);
 
     const response = await this.httpClient.post(`${model.base_url}/chat/completions`, {
       model: model.model,
@@ -147,8 +147,8 @@ class AIService {
     })
 
     // 添加日志记录响应内容
-    WIKI.logger.info('OpenAI API Response:', response.data);
-    WIKI.logger.info('AI测试响应内容:', response.data.choices[0].message.content)
+    WIKI.logger.info(`OpenAI API Response: ${JSON.stringify(response.data)}`);
+    WIKI.logger.info(`AI测试响应内容: ${response.data.choices[0].message.content}`)
 
     return {
       modelInfo: response.data.model || model.model,
@@ -181,8 +181,8 @@ class AIService {
     })
 
     // 添加日志记录响应内容
-    WIKI.logger.info('Claude API Response:', response.data);
-    WIKI.logger.info('Claude测试响应内容:', response.data.content[0].text)
+    WIKI.logger.info(`Claude API Response: ${JSON.stringify(response.data)}`);
+    WIKI.logger.info(`Claude测试响应内容: ${response.data.content[0].text}`)
 
     return {
       modelInfo: response.data.model || model.model,
@@ -213,8 +213,8 @@ class AIService {
     })
 
     // 添加日志记录响应内容
-    WIKI.logger.info('Ollama API Response:', response.data);
-    WIKI.logger.info('Ollama测试响应内容:', response.data.message.content)
+    WIKI.logger.info(`Ollama API Response: ${JSON.stringify(response.data)}`);
+    WIKI.logger.info(`Ollama测试响应内容: ${response.data.message.content}`)
 
     return {
       modelInfo: response.data.model || model.model,

@@ -14,12 +14,11 @@ module.exports = class AIModule {
 
   async initialize() {
     WIKI.logger.info('AI Module: Initializing...')
-    WIKI.logger.info('AI Module: Checking WIKI.db:', !!WIKI.db)
-    WIKI.logger.info('AI Module: Checking WIKI.db.schema:', !!(WIKI.db && WIKI.db.schema))
+    WIKI.logger.info(`AI Module: WIKI.db status - db: ${!!WIKI.db}, schema: ${!!(WIKI.db && WIKI.db.schema)}`)
     try {
       // 检查数据库依赖
       if (!WIKI.db || !WIKI.db.schema) {
-        WIKI.logger.error('AI Module: Database check failed - WIKI.db:', !!WIKI.db, 'WIKI.db.schema:', !!(WIKI.db && WIKI.db.schema))
+        WIKI.logger.error(`AI Module: Database check failed - db: ${!!WIKI.db}, schema: ${!!(WIKI.db && WIKI.db.schema)}`)
         throw new Error('Database not initialized. AI Module requires database dependency.')
       }
 
@@ -35,7 +34,7 @@ module.exports = class AIModule {
       await this.ensureDatabaseTables()
       WIKI.logger.info('AI Module: Initialized successfully')
     } catch (err) {
-      WIKI.logger.error('AI Module: Initialization failed:', err.message)
+      WIKI.logger.error(`AI Module: Initialization failed: ${err.message}`)
       throw err
     }
   }

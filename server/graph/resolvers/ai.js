@@ -13,10 +13,7 @@ module.exports = {
     async testConnection(parent, args, context, info) {
       WIKI.logger.info('--- testConnection resolver START ---');
       WIKI.logger.info('GraphQL resolver signature: parent, args, context, info');
-      WIKI.logger.info(`args name: ${args.name}`);
-      WIKI.logger.info(`args baseUrl: ${args.baseUrl}`);
-      WIKI.logger.info(`args model: ${args.model}`);
-      WIKI.logger.info(`args apiKey: ${args.apiKey}`);
+      WIKI.logger.info(`args: ${JSON.stringify({ name: args.name, baseUrl: args.baseUrl, model: args.model, apiKey: args.apiKey })}`);
 
        // 验证必要参数
        if (!args.name || !args.apiKey || !args.baseUrl || !args.model) {
@@ -38,27 +35,27 @@ module.exports = {
          }
          const tempModel = Object.assign(new AIModel(), tempModelData)
 
-         WIKI.logger.info('临时AI模型实例创建完成:', {
+         WIKI.logger.info(`临时AI模型实例创建完成: ${JSON.stringify({
            name: tempModel.name,
            baseUrl: tempModel.base_url,
            model: tempModel.model,
            apiKeyEncrypted: tempModel.api_key_encrypted ? '已加密' : '未加密'
-         });
+         })}`);
 
          // 调试：检查临时模型对象
-         WIKI.logger.info('临时模型对象详情:', JSON.stringify(tempModel, null, 2));
+         WIKI.logger.info(`临时模型对象详情: ${JSON.stringify(tempModel, null, 2)}`);
 
         const aiService = new (require('../../modules/ai/aiService'))()
         WIKI.logger.info('AI服务实例创建完成');
         const testResult = await aiService.testConnection(tempModel)
 
          // 添加日志记录测试结果
-         WIKI.logger.info('临时AI测试结果:', {
+         WIKI.logger.info(`临时AI测试结果: ${JSON.stringify({
            success: testResult.success,
            message: testResult.message,
            response: testResult.response,
            modelInfo: testResult.modelInfo
-         })
+         })}`)
 
          return {
            success: testResult.success,
@@ -68,10 +65,10 @@ module.exports = {
            responseResult: graphHelper.generateSuccess(testResult.message)
          }
        } catch (err) {
-         WIKI.logger.error('testConnection resolver ERROR:', {
+         WIKI.logger.error(`testConnection resolver ERROR: ${JSON.stringify({
            message: err.message,
            stack: err.stack
-         })
+         })}`)
          return {
            success: false,
            message: err.message,
