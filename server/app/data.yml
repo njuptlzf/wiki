@@ -46,6 +46,11 @@ defaults:
     contentLicense: ''
     footerOverride: ''
     logoUrl: https://static.requarks.io/logo/wikijs-butterfly.svg
+    seo:
+      description: ''
+      robots: ['index', 'follow']
+      analyticsService: ''
+      analyticsId: ''
     pageExtensions:
       - md
       - html
@@ -98,6 +103,12 @@ defaults:
       maxFiles: 10
       scanSVG: true
       forceDownload: true
+    ai:
+      provider: ''
+      apiKey: ''
+      model: ''
+      baseURL: ''
+      enabled: false
     flags:
       ldapdebug: false
       sqllog: false

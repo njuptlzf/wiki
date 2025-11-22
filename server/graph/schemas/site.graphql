@@ -65,8 +65,21 @@ type SiteMutation {
     uploadMaxFiles: Int
     uploadScanSVG: Boolean
     uploadForceDownload: Boolean
+    aiProvider: String
+    aiApiKey: String
+    aiModel: String
+    aiBaseURL: String
+    aiEnabled: Boolean
+ 
+    ): DefaultResponse @auth(requires: ["manage:system"])
 
-  ): DefaultResponse @auth(requires: ["manage:system"])
+  testAiConnection(
+    provider: String
+    apiKey: String
+    model: String
+    baseURL: String
+    testType: String
+  ): TestAiConnectionResponse @auth(requires: ["manage:system"])
 }
 
 # -----------------------------------------------
@@ -115,4 +128,23 @@ type SiteConfig {
   uploadMaxFiles: Int
   uploadScanSVG: Boolean
   uploadForceDownload: Boolean
+  aiProvider: String
+  aiApiKey: String
+  aiModel: String
+  aiBaseURL: String
+  aiEnabled: Boolean
+}
+
+type TestAiConnectionResponse {
+   responseResult: ResponseStatus
+   testResult: TestResult
+}
+
+type TestResult {
+   success: Boolean
+   message: String
+   responseTime: Int
+   requestContent: String
+   responseContent: String
+   modelInfo: String
 }

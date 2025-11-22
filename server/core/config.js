@@ -97,21 +97,34 @@ module.exports = {
    */
   async saveToDb(keys, propagate = true) {
     try {
+      WIKI.logger.debug(`Saving configuration keys to DB: ${keys.join(', ')}`)
+
       for (let key of keys) {
         let value = _.get(WIKI.config, key, null)
+        WIKI.logger.debug(`Saving config key '${key}' with value:`, value)
+
         if (!_.isPlainObject(value)) {
           value = { v: value }
         }
+
         let affectedRows = await WIKI.models.settings.query().patch({ value }).where('key', key)
         if (affectedRows === 0 && value) {
+          WIKI.logger.debug(`Inserting new config key '${key}'`)
           await WIKI.models.settings.query().insert({ key, value })
+        } else {
+          WIKI.logger.debug(`Updated ${affectedRows} rows for config key '${key}'`)
         }
       }
+
       if (propagate) {
+        WIKI.logger.debug('Emitting reloadConfig event')
         WIKI.events.outbound.emit('reloadConfig')
       }
+
+      WIKI.logger.info(`Successfully saved configuration keys: ${keys.join(', ')}`)
     } catch (err) {
       WIKI.logger.error(`Failed to save configuration to DB: ${err.message}`)
+      WIKI.logger.error('Stack trace:', err.stack)
       return false
     }
 
