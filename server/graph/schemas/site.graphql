@@ -65,6 +65,10 @@ type SiteMutation {
     uploadMaxFiles: Int
     uploadScanSVG: Boolean
     uploadForceDownload: Boolean
+    aiProvider: String
+    aiApiKey: String
+    aiModel: String
+    aiEnabled: Boolean
 
   ): DefaultResponse @auth(requires: ["manage:system"])
 }
@@ -115,4 +119,8 @@ type SiteConfig {
   uploadMaxFiles: Int
   uploadScanSVG: Boolean
   uploadForceDownload: Boolean
+  aiProvider: String
+  aiApiKey: String
+  aiModel: String
+  aiEnabled: Boolean
 }

@@ -34,7 +34,11 @@ module.exports = {
         uploadMaxFileSize: WIKI.config.uploads.maxFileSize,
         uploadMaxFiles: WIKI.config.uploads.maxFiles,
         uploadScanSVG: WIKI.config.uploads.scanSVG,
-        uploadForceDownload: WIKI.config.uploads.forceDownload
+        uploadForceDownload: WIKI.config.uploads.forceDownload,
+        aiProvider: WIKI.config.ai.provider,
+        aiApiKey: WIKI.config.ai.apiKey,
+        aiModel: WIKI.config.ai.model,
+        aiEnabled: WIKI.config.ai.enabled
       }
     }
   },
@@ -125,7 +129,14 @@ module.exports = {
           forceDownload: _.get(args, 'uploadForceDownload', WIKI.config.uploads.forceDownload)
         }
 
-        await WIKI.configSvc.saveToDb(['host', 'title', 'company', 'contentLicense', 'footerOverride', 'seo', 'logoUrl', 'pageExtensions', 'auth', 'editShortcuts', 'features', 'security', 'uploads'])
+        WIKI.config.ai = {
+          provider: _.get(args, 'aiProvider', WIKI.config.ai.provider),
+          apiKey: _.get(args, 'aiApiKey', WIKI.config.ai.apiKey),
+          model: _.get(args, 'aiModel', WIKI.config.ai.model),
+          enabled: _.get(args, 'aiEnabled', WIKI.config.ai.enabled)
+        }
+
+        await WIKI.configSvc.saveToDb(['host', 'title', 'company', 'contentLicense', 'footerOverride', 'seo', 'logoUrl', 'pageExtensions', 'auth', 'editShortcuts', 'features', 'security', 'uploads', 'ai'])
 
         if (WIKI.config.security.securityTrustProxy) {
           WIKI.app.enable('trust proxy')

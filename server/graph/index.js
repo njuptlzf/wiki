@@ -22,7 +22,11 @@ WIKI.GQLEmitter = new PubSub()
 let typeDefs = [createRateLimitTypeDef()]
 let schemas = fs.readdirSync(path.join(WIKI.SERVERPATH, 'graph/schemas'))
 schemas.forEach(schema => {
-  typeDefs.push(fs.readFileSync(path.join(WIKI.SERVERPATH, `graph/schemas/${schema}`), 'utf8'))
+  const schemaPath = path.join(WIKI.SERVERPATH, `graph/schemas/${schema}`)
+  const stats = fs.statSync(schemaPath)
+  if (stats.isFile() && schema.endsWith('.graphql')) {
+    typeDefs.push(fs.readFileSync(schemaPath, 'utf8'))
+  }
 })
 
 // Resolvers
