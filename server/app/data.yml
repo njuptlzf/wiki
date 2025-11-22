@@ -107,6 +107,7 @@ defaults:
       provider: ''
       apiKey: ''
       model: ''
+      baseURL: ''
       enabled: false
     flags:
       ldapdebug: false

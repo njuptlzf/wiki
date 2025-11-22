@@ -44,6 +44,26 @@
                     :hint='$t(`admin:ai.modelHint`)'
                     persistent-hint
                   )
+                  v-text-field.mt-3(
+                    outlined
+                    :label='$t(`admin:ai.baseURL`)'
+                    v-model='config.aiBaseURL'
+                    prepend-icon='mdi-link'
+                    :hint='$t(`admin:ai.baseURLHint`)'
+                    persistent-hint
+                    placeholder='https://api.openai.com/v1'
+                  )
+
+                  .mt-4
+                    v-btn(
+                      color='primary'
+                      depressed
+                      @click='testConnection'
+                      :loading='testingConnection'
+                      :disabled='!config.aiProvider || !config.aiApiKey || !config.aiModel'
+                    )
+                      v-icon(left) mdi-connection
+                      span 测试连接
 
             v-flex(lg6 xs12)
               v-card.animated.fadeInUp.wait-p4s
@@ -55,8 +75,9 @@
                     label='启用AI功能'
                     color='indigo'
                     v-model='config.aiEnabled'
+                    :disabled='!connectionTestedComputed && !config.aiEnabled'
                     persistent-hint
-                    hint='启用AI相关功能，如文本生成、摘要等'
+                    :hint='config.aiEnabled ? "AI配置已启用，关闭将禁用AI功能" : (connectionTestedComputed ? "启用AI相关功能，如文本生成、摘要等" : "请先测试连接，确认配置有效后再启用AI功能")'
                   )
 
                   v-divider.mt-3
@@ -68,7 +89,7 @@
                     color='success'
                     icon='mdi-check-circle'
                     dark
-                    ) AI功能已启用 - {{ aiProviders.find(p => p.value === config.aiProvider) && aiProviders.find(p => p.value === config.aiProvider).text }}
+                    ) AI功能已启用 - {{ getProviderText(config.aiProvider) }}
 
                   v-alert.mt-3(
                     :value='config.aiEnabled && !config.aiProvider'
@@ -84,6 +105,36 @@
                     dark
                     ) AI功能已禁用
 
+                  v-divider.mt-3
+                  .body-2.grey--text.text--darken-1.mt-3 测试结果
+                  .caption.grey--text.pb-2 连接和模型测试的状态
+
+                  v-alert.mt-3(
+                    v-if='testResult'
+                    :color='testResult.success ? "success" : "error"'
+                    :icon='testResult.success ? "mdi-check-circle" : "mdi-alert-circle"'
+                    dark
+                    dismissible
+                    @input='clearTestResult'
+                  )
+                    .font-weight-bold {{ testResult.success ? '测试成功' : '测试失败' }}
+                    br
+                    span {{ testResult.message }}
+                    br
+                    span.caption.grey--text(v-if='testResult.responseTime') 响应时间: {{ testResult.responseTime }}ms
+                    br
+                    div.mt-2(v-if='testResult.requestContent')
+                      .font-weight-bold.grey--text.text--lighten-1 请求内容:
+                      br
+                      .text-body-2.mt-1 {{ testResult.requestContent }}
+                    br
+                    div.mt-2(v-if='testResult.responseContent')
+                      .font-weight-bold.grey--text.text--lighten-1 模型响应:
+                      br
+                      .text-body-2.mt-1 {{ testResult.responseContent }}
+                    br
+                    span.caption.grey--text(v-if='testResult.modelInfo') {{ testResult.modelInfo }}
+
 </template>
 
 <script>
@@ -98,6 +149,7 @@ export default {
         aiProvider: '',
         aiApiKey: '',
         aiModel: '',
+        aiBaseURL: '',
         aiEnabled: false
       },
       aiProviders: [
@@ -106,10 +158,22 @@ export default {
         { value: 'google', text: 'Google Gemini' },
         { value: 'azure', text: 'Azure OpenAI' },
         { value: 'custom', text: '自定义' }
-      ]
+      ],
+      testResult: null,
+      testingConnection: false,
+      connectionTested: false
+    }
+  },
+  computed: {
+    connectionTestedComputed: function() {
+      return this.config.aiEnabled || this.connectionTested
     }
   },
   methods: {
+    getProviderText(providerValue) {
+      const provider = this.aiProviders.find(p => p.value === providerValue)
+      return provider ? provider.text : '未知提供商'
+    },
     async save() {
       try {
         const respRaw = await this.$apollo.mutate({
@@ -118,6 +182,7 @@ export default {
               $aiProvider: String
               $aiApiKey: String
               $aiModel: String
+              $aiBaseURL: String
               $aiEnabled: Boolean
             ) {
               site {
@@ -125,6 +190,7 @@ export default {
                   aiProvider: $aiProvider
                   aiApiKey: $aiApiKey
                   aiModel: $aiModel
+                  aiBaseURL: $aiBaseURL
                   aiEnabled: $aiEnabled
                 ) {
                   responseResult {
@@ -141,6 +207,7 @@ export default {
             aiProvider: _.get(this.config, 'aiProvider', ''),
             aiApiKey: _.get(this.config, 'aiApiKey', ''),
             aiModel: _.get(this.config, 'aiModel', ''),
+            aiBaseURL: _.get(this.config, 'aiBaseURL', ''),
             aiEnabled: _.get(this.config, 'aiEnabled', false)
           },
           watchLoading (isLoading) {
@@ -154,12 +221,102 @@ export default {
             message: 'AI配置已保存',
             icon: 'check'
           })
+          // 强制刷新配置，确保显示最新的配置
+          this.$apollo.queries.config.refetch()
         } else {
+          this.$store.commit('showNotification', {
+            style: 'error',
+            message: `保存失败: ${resp.message}`,
+            icon: 'alert-circle'
+          })
           throw new Error(resp.message)
         }
       } catch (err) {
         this.$store.commit('pushGraphError', err)
       }
+    },
+    async testConnection() {
+      try {
+        this.testingConnection = true
+
+        const respRaw = await this.$apollo.mutate({
+          mutation: gql`
+            mutation (
+              $provider: String
+              $apiKey: String
+              $model: String
+              $baseURL: String
+            ) {
+              site {
+                testAiConnection(
+                  provider: $provider
+                  apiKey: $apiKey
+                  model: $model
+                  baseURL: $baseURL
+                  testType: "full"
+                ) {
+                  responseResult {
+                    succeeded
+                    errorCode
+                    message
+                  }
+                  testResult {
+                    success
+                    message
+                    responseTime
+                    requestContent
+                    responseContent
+                    modelInfo
+                  }
+                }
+              }
+            }
+          `,
+          variables: {
+            provider: _.get(this.config, 'aiProvider', ''),
+            apiKey: _.get(this.config, 'aiApiKey', ''),
+            model: _.get(this.config, 'aiModel', ''),
+            baseURL: _.get(this.config, 'aiBaseURL', ''),
+            testType: 'full'
+          },
+          watchLoading: (isLoading) => {
+            this.$store.commit(`loading${isLoading ? 'Start' : 'Stop'}`, 'admin-ai-test-connection')
+          }
+        })
+
+        const resp = _.get(respRaw, 'data.site.testAiConnection', {})
+        if (resp.responseResult && resp.responseResult.succeeded) {
+          this.testResult = resp.testResult
+          // 测试成功后自动启用AI功能
+          if (this.testResult.success) {
+            this.connectionTested = true
+          }
+        } else {
+          this.testResult = {
+            success: false,
+            message: resp.responseResult ? resp.responseResult.message : '测试失败',
+            responseTime: 0,
+            modelResponse: ''
+          }
+          this.connectionTested = false
+        }
+      } catch (err) {
+        this.testResult = {
+          success: false,
+          message: err.message || '连接测试失败',
+          responseTime: 0,
+          requestContent: '',
+          responseContent: '',
+          modelInfo: ''
+        }
+        this.connectionTested = false
+        this.$store.commit('pushGraphError', err)
+      } finally {
+        this.testingConnection = false
+      }
+    },
+    clearTestResult() {
+      this.testResult = null
     }
   },
   apollo: {
@@ -171,6 +328,7 @@ export default {
               aiProvider
               aiApiKey
               aiModel
+              aiBaseURL
               aiEnabled
             }
           }
