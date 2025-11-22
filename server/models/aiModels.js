@@ -172,7 +172,7 @@ module.exports = class AIModel extends Model {
         success: true,
         message: '连接测试成功',
         modelInfo: response.data.model || this.model,
-        response: response.data.choices[0].message.content  // 返回实际响应内容
+        response: response.data.choices[0].message.content // 返回实际响应内容
       }
     } catch (err) {
       // 添加日志记录错误
@@ -180,7 +180,7 @@ module.exports = class AIModel extends Model {
       return {
         success: false,
         message: `连接测试失败: ${err.message}`,
-        response: null  // 失败时响应为空
+        response: null // 失败时响应为空
       }
     }
   }
